@@ -5,6 +5,8 @@ from torch.nn.utils import clip_grad_norm_
 from tqdm import trange
 from torch.utils.data import Dataset, DataLoader
 import os
+import sympy 
+import random
 from pathlib import Path
 from datetime import datetime
 import sympytorch
@@ -185,7 +187,7 @@ class EDCoordDataset(Dataset):
         return idx
 
 
-def train_ODE_online(model_ODE, XZ_train, XZ_val, t_rollouts, epochs=100, batch_size=1024, lr=1.e-3, wd=0.0):
+def train_ODE_online(model_ODE, XZ_train, XZ_val, t_rollouts, epochs=100, batch_size=1024, lr=1.e-3, wd=0.0, set_Z_to_zero=False, burn_in=False):
     '''
     model_ODE_online: A model consisting of a NN parametrization and an ODE that integrates latent space variables in time for parametrization input.
     t_rollouts: List of integers that give rollout times during training. Training will start with the first element.
@@ -208,6 +210,10 @@ def train_ODE_online(model_ODE, XZ_train, XZ_val, t_rollouts, epochs=100, batch_
     XP_val = torch.tensor(XZ_val[:, :, xp_inds], dtype=torch.float32, device=device)
     Z_train = torch.tensor(XZ_train[:, :, -model_ODE.latent_dims:], dtype=torch.float32, device=device)
     Z_val = torch.tensor(XZ_val[:, :, -model_ODE.latent_dims:], dtype=torch.float32, device=device)
+    if set_Z_to_zero:
+        Z_train = torch.zeros_like(Z_train)
+        Z_val = torch.zeros_like(Z_val)
+        print(Z_train)
 
     # Compute SS_tot to evaluate R2 on validation set during training
     Pr_val = XP_val[:, :, -1]
@@ -236,6 +242,12 @@ def train_ODE_online(model_ODE, XZ_train, XZ_val, t_rollouts, epochs=100, batch_
             NN_grads = 0
             total_div_preds = 0
             model_ODE.train()
+            if burn_in:
+                for p in model_ODE.ODE.parameters():
+                    p.requires_grad = False
+            else:
+                for p in model_ODE.ODE.parameters():
+                    p.requires_grad = True
             for coords_train in trainloader:
                 XP_batch = XP_train[coords_train] # grab batch
                 Z_batch = Z_train[coords_train]
@@ -290,6 +302,8 @@ def train_ODE_online(model_ODE, XZ_train, XZ_val, t_rollouts, epochs=100, batch_
             'diverged pred': f'{N_diverged_preds}',
             "R2": f"{R2:.4f}"
             })
+
+        burn_in = False
     
     return model_ODE
 
@@ -687,20 +701,29 @@ if __name__=='__main__':
     # --- Training block ---
     XZ_train = np.load('Z_data/ConvNN+AE+D/n_features=7_memory_indices=[0, 1, 2, 3, 4, 5]_latent_dims=4_past_timesteps=20/20260507185408_global_ocean_land_rp=False_Ztrain_ConvNN+AE+D_tp=20_wd=0.0.npy')
     XZ_val = np.load('Z_data/ConvNN+AE+D/n_features=7_memory_indices=[0, 1, 2, 3, 4, 5]_latent_dims=4_past_timesteps=20/20260507185408_global_ocean_land_rp=False_Zval_ConvNN+AE+D_tp=20_wd=0.0.npy')
-    path_NNpAE = 'networks/ConvNN+AE+D/n_features=7_memory_indices=[0, 1, 2, 3, 4, 5]_latent_dims=4_past_timesteps=20/20260507185301_global_ocean_land_rp=False_alpha=0.5_lr=0.001_weigth_decay=0.0_eps=1.0.pkl'
-    # path_ODE = 'SINDy_ODEs/equations/model_20260507185408_linear_ODE_4d_past_timesteps=20.pkl'
+    path_NNpAE = 'networks/random_init.pkl'
+    #path_NNpAE = 'networks/ConvNN+AE+D/n_features=7_memory_indices=[0, 1, 2, 3, 4, 5]_latent_dims=4_past_timesteps=20/20260507185301_global_ocean_land_rp=False_alpha=0.5_lr=0.001_weigth_decay=0.0_eps=1.0.pkl'
+    #path_ODE = 'SINDy_ODEs/equations/model_20260507185408_linear_ODE_4d_past_timesteps=20.pkl'
+    path_ODE = 'SINDy_ODEs/equations/model_20261130105408_random_stable_init_physics_informed.pkl'
+    with open(path_ODE, 'rb') as file:
+        ODE = pickle.load(file)
+    
+    print(ODE)
     #path_ODE = 'nonlinear_stable_ODE_4d_sympy_equations.pkl'
     #path_ODE = 'qlattice_equations/laten_dims=4_complexity=10_n_epochs=1000/nonlinear_models_selection_sympy.pkl'
     #model_online = NN_ODE(path_ODE, dt=1, path_to_AE_model=path_NNpAE)
     # model_online = load_NNODE_checkpoint('networks/NN_ODE/n_features=7_memory_indices=[0, 1, 2, 3, 4, 5]_latent_dims=4_past_timesteps=20/20260508161522_linear_4d_corrected_00_timesteps.pkl')
-    model_online = load_NNODE_checkpoint('networks/NN_ODE/n_features=7_memory_indices=[0, 1, 2, 3, 4, 5]_latent_dims=4_past_timesteps=20/20260511173500_nonlinear_4d_corrected_00_timesteps_0.pkl')
+    #model_online = load_NNODE_checkpoint('networks/NN_ODE/n_features=7_memory_indices=[0, 1, 2, 3, 4, 5]_latent_dims=4_past_timesteps=20/20260511173500_nonlinear_4d_corrected_00_timesteps_0.pkl')
+    model_online = load_NNODE_checkpoint('networks/NN_ODE/n_features=7_memory_indices=[0, 1, 2, 3, 4, 5]_latent_dims=4_past_timesteps=20/20261130125248_linear_4d_random_physical_init.pkl')
+
     model_online.to(device)
     #model_online = train_ODE_online(model_online, XZ_train, XZ_val, t_rollouts=[5, 10, 20, 50, 100, 200, 300, 360], epochs=[10, 10, 10, 5, 5, 5, 5, 10], lr=1.e-3)
     for i in range(1):
         print(i)
-        model_online = train_ODE_online(model_online, XZ_train, XZ_val, t_rollouts=[360], epochs=[10], lr=1.e-3)
-        model_online.save_checkpoint(f'nonlinear_4d_corrected_00_timesteps_{i}')
-     
-
-
-
+        # [1, 5, 10, 20, 50, 100, 200, 300, 360] # [50, 10, 10, 10, 5, 5, 5, 5, 10]
+        # [0, 5, 10, 20, 50, 100, 200, 300, 360] # [360]
+        # [30, 10, 10, 10, 5, 5, 5, 5, 10]        # [10]
+        model_online = train_ODE_online(model_online, XZ_train, XZ_val, set_Z_to_zero=True, t_rollouts=[360], epochs=[100], lr=1.e-3)
+        model_online.save_checkpoint(f'linear_4d_random_physical_init_2')
+        pass
+    print(model_online.ODE) 
