@@ -509,8 +509,11 @@ if __name__=='__main__':
     # Model Training
     for w in [wd]: 
         lr = .001
-        alpha = .5 
-        model = ConvNNpAEpD(n_features, past_timesteps, latent_dims, memory_indices, kernel_size, ds)
+        alpha = 1.0 
+        #model = ConvNNpAEpD(n_features, past_timesteps, latent_dims, memory_indices, kernel_size, ds)
+        model_path = 'networks/ConvNN+AE+D/n_features=7_memory_indices=[0, 1, 2, 3, 4, 5]_latent_dims=16_past_timesteps=20/20261130191128_global_ocean_land_rp=False_alpha=1.0_lr=0.001_weigth_decay=0.0_eps=1.0.pkl'
+        model = torch.load(model_path, weights_only=False, map_location=device)
+        #model = torch.load('networks/ConvNN+AE+D/n_features=7_memory_indices=[0, 1, 2, 3, 4, 5]_latent_dims=4_past_timesteps=40/20261123200338_global_ocean_land_rp=False_alpha=0.5_lr=0.001_weigth_decay=0.0_eps=1.0.pkl', weights_only=False, map_location=device)
         # model = NNbase(n_features, past_timesteps=0, latent_dims=0, memory_indices=None)
         # model = NNpAEpD(n_features, past_timesteps, latent_dims, memory_indices, ds)
         # model = torch.load('networks/ConvNN+AE+D/n_features=7_memory_indices=[0, 1, 2, 3, 4, 5, 6]_latent_dims=4_past_timesteps=50/20260327172444_global_ocean_land_rp=False_alpha=0.5_lr=0.001_weigth_decay=0.0_eps=1.0.pkl', weights_only=False, map_location=device)
@@ -527,14 +530,14 @@ if __name__=='__main__':
         model.mean, model.std = mean, std
         tval_start, tval_end = valloader.dataset.tstart, valloader.dataset.tend
         SS_tot = get_SStot(ds, tval_start, tval_end, model.past_timesteps, rescale_precip=rescale_precip)
-        model = train_model(trainloader, testloader, valloader, model, skip=1, SS_tot=SS_tot, 
-                            rescale_precip=rescale_precip, alpha=alpha, num_epochs=n_epochs, 
-                            lr=lr, weight_decay=w, precip_threshold=precip_threshold)
-        model_path = model.save(f'{region}_{surface}_rp={rescale_precip}_alpha={alpha}_lr={lr}_weigth_decay={w}_eps={epsilon}')
+        # model = train_model(trainloader, testloader, valloader, model, skip=1, SS_tot=SS_tot, 
+        #                     rescale_precip=rescale_precip, alpha=alpha, num_epochs=n_epochs, 
+        #                     lr=lr, weight_decay=w, precip_threshold=precip_threshold)
+        # model_path = model.save(f'{region}_{surface}_rp={rescale_precip}_alpha={alpha}_lr={lr}_weigth_decay={w}_eps={epsilon}')
 
         # --- Model Predictability ---
-        save_Z_data = False
-        create_test_data = False
+        save_Z_data = True
+        create_test_data = True
         # model_path = 'networks/ConvNN+AE+D/n_features=7_memory_indices=[0, 1, 2, 3, 4, 5]_latent_dims=4_past_timesteps=20/20260128182053_global_ocean_land_rp=False_alpha=0.5_lr=0.001_weigth_decay=0.0_eps=1.0.pkl'
         #model_path = 'networks/NNbase/n_features=7_memory_indices=None_latent_dims=0_past_timesteps=0/20251208155535_global_ocean_land_rp=False_alpha=0.5_lr=0.001_weigth_decay=0.0_eps=1.0.pkl'
         #trained_model = torch.load(model_path, weights_only=False, map_location=device)
@@ -545,8 +548,8 @@ if __name__=='__main__':
         # XZ_train = np.load('Z_data/ConvNN+AE+D/n_features=7_memory_indices=[0, 1, 2, 3, 4, 5]_latent_dims=4_past_timesteps=20/20260417112208_global_ocean_land_rp=False_Ztrain_ConvNN+AE+D_tp=20_wd=None.npy')
         # XZ_val = np.load('Z_data/ConvNN+AE+D/n_features=7_memory_indices=[0, 1, 2, 3, 4, 5]_latent_dims=4_past_timesteps=20/20260417112208_global_ocean_land_rp=False_Zval_ConvNN+AE+D_tp=20_wd=None.npy')
         n_features_ED = 6  # Reassign as number of features for NN predictability is not necessariliy the same as for the parametrization
-        predictabity_linear, predictabity_nonlinear = benchmak_Zdot_predictability(XZ_train, XZ_val, n_features_ED, latent_dims)
-        model.linear_predictability = predictabity_linear
-        model.nonlinear_predictability = predictabity_nonlinear
-        model.save(save_path=model_path)
+        # predictabity_linear, predictabity_nonlinear = benchmak_Zdot_predictability(XZ_train, XZ_val, n_features_ED, latent_dims)
+        # model.linear_predictability = predictabity_linear
+        # model.nonlinear_predictability = predictabity_nonlinear
+        # model.save(save_path=model_path)
         # model.save()
